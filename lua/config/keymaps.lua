@@ -42,3 +42,29 @@ vim.keymap.set("n", "[w", diagnostic_goto(false, "WARN"), { desc = "Prev Warning
 -- clobber the unnamed register and p still pastes whatever you last yanked.
 -- A count still works: 3x sends 3"_x.
 vim.keymap.set("n", "x", '"_x', { desc = "Delete char (no yank)" })
+
+-- :B64Diff  -> diff decoded base64 of current line vs next line
+-- :'<,'>B64Diff -> first vs last line of the selection
+vim.api.nvim_create_user_command("B64Diff", function(o)
+  local l1 = o.range == 2 and o.line1 or vim.fn.line(".")
+  local l2 = o.range == 2 and o.line2 or l1 + 1
+  local function dec(lnum)
+    local line = vim.fn.getline(lnum)
+    local b64 = line:match('"([%w+/=]+)"[^"]*$') -- last quoted base64 string
+    if not b64 then -- fallback: longest base64-looking run
+      b64 = ""
+      for s in line:gmatch("[%w+/]+=*") do if #s > #b64 then b64 = s end end
+    end
+    return vim.split(vim.fn.system({ "base64", "-di" }, b64), "\n")
+  end
+  local a, b = dec(l1), dec(l2)
+  vim.cmd("tabnew")
+  for i, lines in ipairs({ a, b }) do
+    if i == 2 then vim.cmd("rightbelow vnew") end
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, lines)
+    vim.bo.buftype, vim.bo.bufhidden = "nofile", "wipe"
+    vim.cmd("diffthis")
+  end
+end, { range = true, desc = "Diff decoded base64 of two lines" })
+vim.keymap.set("n", "<leader>b6", "<cmd>B64Diff<cr>", { desc = "Base64 diff: this line vs next" })
+vim.keymap.set("x", "<leader>b6", ":B64Diff<cr>", { desc = "Base64 diff: first vs last selected line" })
