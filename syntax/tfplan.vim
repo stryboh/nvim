@@ -1,9 +1,12 @@
 " Terraform/Terragrunt plan output (terragrunt show -no-color tfplan > plan.txt)
 " Also handles run-all output where lines are prefixed like "[nomad] terraform: "
+" and newer terragrunt logs like "14:11:10.547 STDOUT [unit] terraform: "
 if exists("b:current_syntax") | finish | endif
 
-" optional "[unit] terraform: " prefix + indentation
-let s:p = '\%(^\%(\[[^]]*\]\s\+\S\+:\)\=\s*\)\@<='
+" optional log prefix + indentation:
+"   "[unit] terraform: "  |  "HH:MM:SS.mmm STDOUT [unit] terraform: " (any part optional)
+let s:pre = '\%(\%(\d\d:\d\d:\d\d\S*\s\+\)\=\%(STDOUT\s\+\|STDERR\s\+\)\=\%(\[[^]]*\]\s\+\)\=\%(terraform\|tofu\):\|\[[^]]*\]\s\+\S\+:\)'
+let s:p = '\%(^' . s:pre . '\=\s*\)\@<='
 
 exe 'syn match tfAdd     /' . s:p . '+ .*/'
 exe 'syn match tfDel     /' . s:p . '- .*/'
@@ -12,7 +15,7 @@ exe 'syn match tfReplace /' . s:p . '\%(-\/+\|+\/-\) .*/'
 exe 'syn match tfRead    /' . s:p . '<= .*/'
 exe 'syn match tfComment /' . s:p . '#.*/'
 exe 'syn match tfSummary /' . s:p . 'Plan: .*/'
-syn match tfPrefix   /^\[[^]]*\]\s\+\S\+:/
+exe 'syn match tfPrefix /^' . s:pre . '/'
 syn match tfForces   /# forces replacement/ containedin=ALL
 syn match tfArrow    / -> / containedin=ALL
 syn match tfKnown    /(known after apply)\|(sensitive value)/ containedin=ALL
